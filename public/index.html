@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Benteng Pintar — 2.5D HD MOBA Tower Defense</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@700;900&family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="fantasy-bg" aria-hidden="true"></div>
+
+  <!-- Overlay Peringatan Putar HP ke Mode Landscape (Cadangan) -->
+  <div id="rotate-overlay" class="rotate-overlay hidden">
+    <div class="rotate-card pop-in">
+      <div class="rotate-phone-icon">📱</div>
+      <div class="gold-ribbon">MODE LANDSCAPE DISARANKAN</div>
+      <h3>Putar Layar HP ke Posisi Mendatar!</h3>
+      <p>Arena Benteng Pintar dirancang penuh layar mendatar (<em>landscape</em>) agar pertempuran dan pengambilan koin nyaman dimainkan.</p>
+      <div class="rotate-actions">
+        <button type="button" class="btn-gold" onclick="aktifkanLayarPenuhLandscape()">⛶ Layar Penuh Landscape</button>
+        <button type="button" class="btn-blue-sm" onclick="abaikanPeringatanRotasi()">Tetap Lanjut</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-shell">
+
+    <!-- 1. LAYAR LOGIN -->
+    <section id="login-screen" class="screen active">
+      <div class="moba-panel login-panel pop-in">
+        <div class="login-banner-box" id="login-banner-box">
+          <div class="gold-ribbon">⚔️ 12 ARENA LEGENDARIS • 350 BANK SOAL ACAK ⚔️</div>
+          <div class="login-admin-row"><button type="button" class="btn-admin-pill" onclick="bukaPanelAdmin()" title="Panel Role Admin">👑 Panel Admin</button></div>
+        <h1 class="gold-logo shimmer-text">BENTENG PINTAR</h1>
+          <p class="panel-sub">Kumpulkan <strong>koin berserakan</strong> dari 24 jenis monster, buka <strong>Tower Pahlawan &amp; 3 Ulti Power</strong>, dan taklukkan <strong>12 Bos Raksasa</strong>!</p>
+        </div>
+
+        <!-- 4 Karakter Raja yang Bisa Dipilih -->
+        <p class="king-pick-title">👑 Pilih Karakter Raja Penjaga Benteng (Pemberi Peringatan • 10 Nyawa)</p>
+        <div id="login-heroes-row" class="hero-pedestal-row">
+          <button type="button" class="pedestal-unit king-choice glow-fire" data-hero="pyro" onclick="pilihRajaUtama('pyro')">
+            <span class="king-crown-tag">👑 Raja Penyihir</span>
+            <div class="sprite-slot" data-sprite="hero_pyro">🔥</div>
+            <div class="stone-base"></div>
+            <span>Penyihir Api</span>
+          </button>
+          <button type="button" class="pedestal-unit king-choice glow-gold selected-king" data-hero="guardian" onclick="pilihRajaUtama('guardian')">
+            <span class="king-crown-tag">👑 Raja Petarung</span>
+            <div class="sprite-slot" data-sprite="hero_guardian">🛡️</div>
+            <div class="stone-base"></div>
+            <span>Penjaga Benteng</span>
+          </button>
+          <button type="button" class="pedestal-unit king-choice glow-ice" data-hero="frost" onclick="pilihRajaUtama('frost')">
+            <span class="king-crown-tag">👑 Raja Pemanah</span>
+            <div class="sprite-slot" data-sprite="hero_frost">❄️</div>
+            <div class="stone-base"></div>
+            <span>Pemanah Es</span>
+          </button>
+          <button type="button" class="pedestal-unit king-choice glow-star" data-hero="tinkerer" onclick="pilihRajaUtama('tinkerer')">
+            <span class="king-crown-tag">👑 Raja Mesin</span>
+            <div class="sprite-slot" data-sprite="hero_tinkerer">💣</div>
+            <div class="stone-base"></div>
+            <span>Meriam Bintang</span>
+          </button>
+        </div>
+
+        <!-- Form Input Nama Komandan Benteng / Player -->
+        <div class="login-form-box">
+          <label for="input-nama" class="input-nama-label">🛡️ Nama RAJA / Player</label>
+          <input type="text" id="input-nama" placeholder="Ketik Nama Komandan Benteng..." maxlength="24" autocomplete="off" />
+        </div>
+
+        <button type="button" id="btn-masuk" class="btn-gold btn-xl" onclick="prosesLogin()">⚔️ MASUK KE MEDAN PERTEMPURAN</button>
+        <p id="login-status" class="status-note">Memuat 12 peta arena HD &amp; pasukan monster...</p>
+
+        <!-- Papan Legenda & History Arena Terakhir di Halaman Utama -->
+        <div id="player-roster-panel" class="roster-panel legend-roster-panel">
+          <div class="legend-panel-title-bar">
+            <span class="legend-panel-title">🏆 PAPAN LEGENDA • DAFTAR PLAYER &amp; HISTORY ARENA</span>
+            <button type="button" class="roster-refresh-btn" onclick="muatDaftarPemain()" title="Segarkan papan legenda">🔄</button>
+          </div>
+          <div class="roster-tabs">
+            <button type="button" id="rtab-legenda" class="roster-tab active" onclick="gantiTabRoster('legenda')">🏆 Legenda</button>
+            <button type="button" id="rtab-baru" class="roster-tab" onclick="gantiTabRoster('baru')">🆕 Baru</button>
+            <button type="button" id="rtab-akhir" class="roster-tab" onclick="gantiTabRoster('akhir')">🗺️ Lanjutan</button>
+          </div>
+          <div id="player-roster-list" class="roster-list">
+            <p class="roster-empty">Memuat Papan Legenda...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. MARKAS & PETA 12 ARENA HD -->
+    <section id="lobby-screen" class="screen">
+      <div class="moba-panel lobby-panel pop-in">
+        <div class="commander-bar">
+          <div class="cmd-avatar" id="lobby-avatar-box">🛡️</div>
+          <div class="cmd-info">
+            <div class="cmd-kicker">✦ KOMANDAN PENJAGA KERAJAAN ✦</div>
+            <h2 id="lobby-nama">👑 RAJA KOMANDAN</h2>
+            <div class="cmd-chips">
+              <span class="f-chip chip-purple" id="lobby-level">⭐ Arena 1/12</span>
+              <span class="f-chip chip-gold" id="lobby-koin">🪙 0 Koin</span>
+            </div>
+          </div>
+          <button type="button" class="btn-dark-sq" onclick="toggleMusic()" id="btn-music-lobby" title="Musik Orkestra">🎻</button>
+          <button type="button" class="btn-dark-sq btn-admin-sq" onclick="bukaPanelAdmin()" title="Panel Role Admin">👑</button>
+          <button type="button" class="btn-dark-sq" onclick="keluarKeLogin()" title="Ganti Pemain">🚪</button>
+        </div>
+
+        <div class="bank-strip">
+          <span>📜 Arsip Misi Aktif: <strong id="bank-total-label">350 Soal Teracak</strong></span>
+          <span id="bank-detail-label">240 Matematika • 80 Figural • 30 Logika</span>
+        </div>
+
+        <div class="badges-bar">
+          <span class="badges-title">🏅 Gelar &amp; Lencana:</span>
+          <div id="lobby-lencana" class="badges-list"></div>
+        </div>
+
+        <div class="fantasy-tabs">
+          <button type="button" class="tab-btn active" onclick="bukaTabLobby('misi', this)">🗺️ 12 Arena &amp; Bos</button>
+          <button type="button" class="tab-btn" onclick="bukaTabLobby('bestiary', this)">👹 Kitab Musuh</button>
+          <button type="button" class="tab-btn" onclick="bukaTabLobby('juara', this)">🏆 Papan Legenda</button>
+        </div>
+
+        <div id="tab-misi" class="tab-panel active">
+          <div id="arena-cards-grid" class="arena-cards-grid"></div>
+        </div>
+
+        <div id="tab-bestiary" class="tab-panel">
+          <p class="bestiary-intro">Kalahkan monster ganas untuk memungut <strong>koin berserakan</strong>: Minion Cepat <strong>20 🪙</strong>, Tank Baja <strong>50 🪙</strong>, Bos <strong>100 🪙</strong>!</p>
+          <div id="bestiary-grid" class="bestiary-grid"></div>
+        </div>
+
+        <div id="tab-juara" class="tab-panel">
+          <div id="leaderboard-list" class="leaderboard-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. ARENA FULLSCREEN 2.5D HD -->
+    <section id="game-screen" class="screen">
+      <div class="moba-stage-frame" id="moba-stage-frame">
+        <!-- HUD Kiri Atas -->
+        <div class="hud-tl">
+          <span class="hud-commander-tag" id="hud-commander-name">👑 RAJA</span>
+          <div class="hud-pill p-hp">❤️ <span id="hud-hp">10</span></div>
+          <div class="hud-pill p-gold">🪙 <span id="hud-gold">100</span></div>
+          <div class="hud-pill p-wave">🌊 <span id="hud-wave">1 / 4</span></div>
+          <div class="hud-pill p-score">⭐ <span id="hud-score">0</span></div>
+        </div>
+
+        <!-- HUD Tengah Atas (Menu Kontrol + Minimap + Bar HP Bos agar sudut kanan atas Raja bebas) -->
+        <div class="hud-center-dock" id="hud-center-dock">
+          <div class="hud-btn-row">
+            <button type="button" class="hud-sq-btn" id="btn-speed" onclick="toggleSpeed()" title="Kecepatan 2x">x1</button>
+            <button type="button" class="hud-sq-btn" id="btn-pause" onclick="togglePauseManual()" title="Jeda">⏸️</button>
+            <button type="button" class="hud-sq-btn active-toggle" id="btn-music" onclick="toggleMusic()" title="Musik Orkestra">🎻</button>
+            <button type="button" class="hud-sq-btn" id="btn-sound" onclick="toggleSound()" title="Efek Suara">🔊</button>
+            <button type="button" class="hud-sq-btn" id="btn-fs" onclick="toggleFullscreen()" title="Layar Penuh">⛶</button>
+            <button type="button" class="hud-sq-btn" onclick="kembaliKeMarkas()" title="Markas">🏠</button>
+          </div>
+          <div class="minimap-frame" title="Minimap Real-Time">
+            <canvas id="minimap-canvas" width="144" height="82"></canvas>
+          </div>
+          <div id="boss-hp-wrap" class="boss-hp-wrap hidden">
+            <div class="boss-hp-label" id="boss-hp-name">👑 BOS RAJA SLIME</div>
+            <div class="boss-hp-track"><div id="boss-hp-fill" class="boss-hp-fill"></div></div>
+          </div>
+        </div>
+
+        <canvas id="game-canvas"></canvas>
+        <div id="floating-world-layer" class="floating-world-layer"></div>
+        <div id="floating-popover" class="floating-popover hidden"></div>
+        <div id="arena-toast" class="arena-toast hidden">Gerakkan kursor untuk memungut koin monster!</div>
+        <div id="arena-banner" class="arena-banner hidden">⚔️ GELOMBANG 1 DIMULAI!</div>
+
+        <!-- HUD Bawah Kiri: Mana -->
+        <div class="hud-bl">
+          <div class="mana-orb">🧪</div>
+          <div class="mana-box">
+            <div class="mana-track"><div id="mana-fill" class="mana-fill"></div></div>
+            <div id="mana-text" class="mana-text">65 / 100</div>
+          </div>
+        </div>
+
+        <!-- HUD Bawah Tengah: Tombol Soal -->
+        <div class="hud-bc">
+          <button type="button" class="btn-edu-gold" onclick="bukaSoalMelayangBoost()">
+            <span>⚡ Energi Matematika</span>
+            <small>+50 🪙 &amp; +40 🧪</small>
+          </button>
+          <button type="button" class="btn-edu-teal" onclick="bukaSoalMelayangFigural(null)">
+            <span>🧩 Bongkar Rintangan</span>
+            <small>Slot Emas / +❤️</small>
+          </button>
+        </div>
+
+        <!-- HUD Bawah Kanan: 3 Ulti Power -->
+        <div class="hud-br">
+          <button type="button" class="skill-orb sk-fire is-locked" id="skill-btn-meteor" onclick="pakaiSkillMOBA('meteor')">
+            <span class="sk-ico">☄️</span><span class="sk-cost cost-coin" id="skill-cost-meteor">🔒200</span><span class="sk-lbl">Meteor</span>
+          </button>
+          <button type="button" class="skill-orb sk-ice is-locked" id="skill-btn-freeze" onclick="pakaiSkillMOBA('freeze')">
+            <span class="sk-ico">❄️</span><span class="sk-cost cost-coin" id="skill-cost-freeze">🔒200</span><span class="sk-lbl">Beku 5s</span>
+          </button>
+          <button type="button" class="skill-orb sk-ult is-locked" id="skill-btn-ult" onclick="pakaiSkillMOBA('ult')">
+            <span class="sk-ico">🌋</span><span class="sk-cost cost-coin" id="skill-cost-ult">🔒200</span><span class="sk-lbl">Ulti</span>
+          </button>
+        </div>
+
+        <div class="stage-watermark">© Wiradiansyah, S.Kom • WA 082281661514</div>
+      </div>
+    </section>
+
+    <!-- MODAL DETEKTIF LOGIKA (BOS MUNCUL) -->
+    <div id="modal-logika" class="modal-overlay hidden">
+      <div class="modal-fantasy pop-in">
+        <div class="gold-ribbon">🚨 BAHAYA! BOS RAKSASA TIBA — PASANG JEBAKAN! 🚨</div>
+        <div class="boss-clue-row">
+          <div id="logic-boss-preview" class="boss-preview-circle">👑</div>
+          <div class="boss-clue-copy">
+            <div id="logic-enemy-name" class="boss-clue-title">Bos Mendekat!</div>
+            <p id="logic-rule-text" class="boss-clue-rule">Membaca petunjuk rahasia...</p>
+          </div>
+        </div>
+        <p class="gate-hint">Pecahkan petunjuk &amp; pilih gerbang tepat untuk menghantam Bos (-45% HP + Stun 6 detik!)</p>
+        <div id="logic-gates" class="gates-grid"></div>
+        <p id="logic-feedback" class="modal-feedback"></p>
+        <button type="button" id="btn-logic-next" class="btn-gold hidden" onclick="selesaiModalLogika()">⚔️ HADAPI BOS DI ARENA!</button>
+      </div>
+    </div>
+
+    <!-- OVERLAY GAME OVER DRAMATIS -->
+    <div id="gameover-overlay" class="gameover-overlay hidden">
+      <div class="gameover-card">
+        <span class="gameover-kicker" id="go-arena-label">💀 BENTENG TUMBANG</span>
+        <h1 class="gameover-title">GAME OVER</h1>
+        <p class="gameover-sub" id="go-subtitle">Raja kehabisan nyawa setelah 10 serangan musuh!</p>
+        <div class="gameover-king-wrap">
+          <div id="go-king-avatar">👑</div>
+          <span class="gameover-broken-badge">💔 0/10</span>
+        </div>
+        <div class="gameover-stats">
+          <div class="go-stat-box"><span class="go-stat-label">⭐ Skor</span><span class="go-stat-val" id="go-score">0</span></div>
+          <div class="go-stat-box"><span class="go-stat-label">🌊 Gelombang</span><span class="go-stat-val" id="go-wave">1 / 4</span></div>
+          <div class="go-stat-box"><span class="go-stat-label">🪙 Koin</span><span class="go-stat-val" id="go-coins">+0</span></div>
+          <div class="go-stat-box"><span class="go-stat-label">🧠 Soal Benar</span><span class="go-stat-val" id="go-quiz">0</span></div>
+        </div>
+        <div class="gameover-tip" id="go-tip">💡 Tip: Upgrade prajurit ke Lv.2/Lv.3 dan pungut koin untuk membuka slot tower &amp; 3 Ulti Power!</div>
+        <div class="gameover-actions">
+          <button type="button" class="btn-go-retry" id="btn-go-retry">🔄 COBA LAGI</button>
+          <button type="button" class="btn-go-lobby" id="btn-go-lobby">🏰 MARKAS</button>
+        </div>
+        <p class="gameover-save-note" id="go-save-note">Menyimpan riwayat permainan...</p>
+      </div>
+    </div>
+
+    <!-- 4. LAYAR HASIL KEMENANGAN -->
+    <section id="result-screen" class="screen">
+      <div class="moba-panel result-panel pop-in">
+        <div id="result-sprite-box" class="result-sprite-box">🏆</div>
+        <div class="gold-ribbon" id="result-kicker">🏆 KEMENANGAN BENTENG</div>
+        <h1 class="gold-logo shimmer-text" id="result-title" style="font-size:34px;">BOS DITAKLUKKAN!</h1>
+        <p class="panel-sub" id="result-subtitle">Luar biasa, Komandan!</p>
+        <div class="result-stats">
+          <div class="r-box"><span>⭐ Skor Epik</span><strong id="res-score">0</strong></div>
+          <div class="r-box"><span>🪙 Harta Koin</span><strong id="res-coins">+0</strong></div>
+          <div class="r-box"><span>🔥 Max Combo</span><strong id="res-combo">x0</strong></div>
+        </div>
+        <div class="result-breakdown">
+          <span>🎯 Matematika: <strong id="res-mat">0</strong></span>
+          <span>🧩 Figural: <strong id="res-fig">0</strong></span>
+          <span>🕵️ Logika: <strong id="res-log">0</strong></span>
+        </div>
+        <div id="new-badges-box" class="new-badges-box hidden"></div>
+        <p id="save-indicator" class="status-note">Menyimpan catatan legenda ke Google Sheets...</p>
+        <div class="result-actions">
+          <button type="button" id="btn-next-arena" class="btn-gold" onclick="lanjutArenaBerikutnya()">➡️ Tantang Arena Berikutnya</button>
+          <button type="button" class="btn-blue" onclick="kembaliKeMarkas(true)">🏠 Markas Benteng</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOOTER HAK CIPTA RESMI -->
+    <footer class="copyright-bar" id="copyright-bar">
+      <div class="copy-owner">🛡️ Hak Cipta Game <strong>Benteng Pintar</strong> &copy; 2026 — <strong>Wiradiansyah, S.Kom</strong></div>
+      <div class="copy-contacts">
+        <a class="copy-link" href="mailto:wiradiansyahwira@gmail.com">📧 wiradiansyahwira@gmail.com</a>
+        <a class="copy-link copy-wa" href="https://wa.me/6282281661514" target="_blank" rel="noopener">📱 WhatsApp: 082281661514</a>
+      </div>
+    </footer>
+
+  </div>
+  
+    <!-- 5. MODAL PEMBAYARAN ARENA BERBAYAR (QRIS & GOPAY) -->
+    <div id="modal-bayar-arena" class="modal-overlay hidden">
+      <div class="moba-panel pay-modal-box pop-in">
+        <div class="pay-modal-head">
+          <div>
+            <div class="pay-kicker">💎 AKSES ARENA BERBAYAR</div>
+            <h3 id="pay-modal-title">Buka Arena 2</h3>
+          </div>
+          <button type="button" class="btn-dark-sq" onclick="tutupModalBayar()" title="Tutup">✕</button>
+        </div>
+
+        <div class="pay-summary-bar">
+          <div>
+            <div class="pay-sum-lbl" id="pay-mode-label">Paket Buka Semua Arena (1–12)</div>
+            <div class="pay-sum-sub" id="pay-player-label">Pemain: -</div>
+          </div>
+          <div class="pay-price-tag" id="pay-price-tag">Rp 5.000</div>
+        </div>
+
+        <p class="pay-note-text" id="pay-catatan-text">Scan QRIS APLIKASI WIRDAN atau transfer ke GoPay 082281661514 a.n. Wiradiansyah, lalu klik Konfirmasi.</p>
+
+        <div class="pay-grid-two">
+          <div class="qris-card-box">
+            <div class="qris-box-title">📱 Scan QRIS (<span id="pay-merchant-name">APLIKASI WIRDAN</span>)</div>
+            <div class="qris-img-wrap" onclick="perbesarQris()">
+              <img id="pay-qris-img" alt="QRIS APLIKASI WIRDAN" />
+              <div id="pay-qris-loading" class="qris-loading">Memuat QRIS...</div>
+            </div>
+            <div class="qris-nmid">NMID: <strong id="pay-nmid-text">ID1026645650015</strong></div>
+            <div class="qris-btn-row">
+              <button type="button" class="btn-mini-glass" onclick="perbesarQris()">🔍 Perbesar</button>
+              <button type="button" class="btn-mini-glass" onclick="unduhGambarQris()">💾 Simpan QRIS</button>
+            </div>
+          </div>
+
+          <div class="gopay-side-box">
+            <div class="gopay-info-box">
+              <div class="gopay-badge">💚 TRANSFER GOPAY</div>
+              <div class="gopay-num-row">
+                <strong id="pay-gopay-num">082281661514</strong>
+                <button type="button" class="btn-copy-sm" onclick="salinNomorGopay()">📋 Salin</button>
+              </div>
+              <div class="gopay-owner">a.n. <strong id="pay-gopay-name">Wiradiansyah</strong></div>
+            </div>
+
+            <div class="pay-form-group">
+              <label class="pay-lbl">Metode Pembayaran Anda:</label>
+              <div class="pay-method-row">
+                <label class="pay-radio-pill"><input type="radio" name="pay-metode" value="QRIS" checked /> QRIS</label>
+                <label class="pay-radio-pill"><input type="radio" name="pay-metode" value="GoPay" /> Transfer GoPay</label>
+              </div>
+            </div>
+
+            <div class="pay-form-group">
+              <label for="pay-catatan-input" class="pay-lbl">Nama Pengirim / Catatan (Opsional):</label>
+              <input type="text" id="pay-catatan-input" class="pay-input" placeholder="Contoh: Sudah transfer via GoPay a.n. Budi" maxlength="100" />
+            </div>
+
+            <div id="pay-submit-area" class="pay-actions-stack">
+              <button type="button" id="btn-submit-bayar" class="btn-gold" onclick="kirimKonfirmasiBayar()">✅ SAYA SUDAH BAYAR (AJUKAN)</button>
+              <button type="button" class="btn-cyan-outline" onclick="cekStatusBayarPemain()">🔄 Cek Status Persetujuan Admin</button>
+            </div>
+
+            <div id="pay-success-box" class="pay-success-box hidden">
+              <div class="pay-ok-title">✅ Konfirmasi Terkirim!</div>
+              <div id="pay-ok-detail" class="pay-ok-detail">ID: -</div>
+              <a id="btn-wa-bukti" class="btn-wa-send" href="#" target="_blank" rel="noopener">💬 Kirim Bukti Bayar ke WhatsApp Admin</a>
+              <button type="button" class="btn-cyan-outline" onclick="cekStatusBayarPemain()">🔄 Cek Apakah Admin Sudah Menyetujui</button>
+            </div>
+
+            <p id="pay-status-msg" class="pay-status-msg"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lightbox Perbesar QRIS -->
+    <div id="modal-qris-zoom" class="modal-overlay hidden" onclick="tutupZoomQris()">
+      <div class="qris-zoom-box" onclick="event.stopPropagation()">
+        <img id="qris-zoom-img" alt="QRIS Zoom" />
+        <button type="button" class="btn-gold" onclick="tutupZoomQris()">Tutup Preview QRIS</button>
+      </div>
+    </div>
+
+    <!-- 6. MODAL PANEL ROLE ADMIN (PENGATURAN BERBAYAR & VERIFIKASI) -->
+    <div id="modal-admin-panel" class="modal-overlay hidden">
+      <div class="moba-panel admin-modal-box pop-in">
+        <div class="pay-modal-head">
+          <div>
+            <div class="pay-kicker">🛡️ ROLE ADMIN • BENTENG PINTAR 2.5D</div>
+            <h3>Panel Kontrol Arena Berbayar</h3>
+          </div>
+          <div class="admin-head-actions">
+            <button type="button" id="btn-admin-refresh" class="btn-dark-sq hidden" onclick="segarkanPanelAdmin()" title="Segarkan Data">🔄</button>
+            <button type="button" class="btn-dark-sq" onclick="tutupPanelAdmin()" title="Tutup">✕</button>
+          </div>
+        </div>
+
+        <!-- Login PIN Admin -->
+        <div id="admin-login-view" class="admin-login-view">
+          <p class="admin-desc">Masukkan <strong>PIN Admin</strong> untuk mengatur tarif arena berbayar, menyetujui pembayaran QRIS/GoPay, dan mengelola akses pemain.</p>
+          <div class="admin-pin-row">
+            <input type="password" id="admin-pin-input" class="pay-input" placeholder="Masukkan PIN Admin..." maxlength="20" onkeydown="if(event.key==='Enter')masukRoleAdmin()" />
+            <button type="button" id="btn-admin-login" class="btn-gold" onclick="masukRoleAdmin()">🔓 Masuk Admin</button>
+          </div>
+          <p id="admin-login-msg" class="pay-status-msg"></p>
+        </div>
+
+        <!-- Dashboard Admin -->
+        <div id="admin-dash-view" class="admin-dash-view hidden">
+          <div class="admin-tabs">
+            <button type="button" id="atab-btn-cfg" class="admin-tab-btn active" onclick="gantiTabAdmin('cfg')">⚙️ Pengaturan Berbayar</button>
+            <button type="button" id="atab-btn-antrean" class="admin-tab-btn" onclick="gantiTabAdmin('antrean')">💳 Verifikasi Bayar <span id="admin-pending-badge" class="pending-badge hidden">0</span></button>
+            <button type="button" id="atab-btn-pemain" class="admin-tab-btn" onclick="gantiTabAdmin('pemain')">👥 Akses Pemain</button>
+            <button type="button" id="atab-btn-aset" class="admin-tab-btn" onclick="gantiTabAdmin('aset')">🖼️ Aset Gambar</button>
+          </div>
+
+          <!-- Tab 1: Pengaturan Berbayar -->
+          <div id="atab-cfg" class="admin-tab-panel active">
+            <div class="admin-form-grid">
+              <label class="admin-toggle-row">
+                <input type="checkbox" id="adm-cfg-aktif" />
+                <span><strong>Aktifkan Mode Arena Berbayar</strong> (jika dimatikan, semua arena 1–12 gratis)</span>
+              </label>
+
+              <div class="admin-field">
+                <label for="adm-cfg-mulai">Mulai Berbayar dari Arena ke-</label>
+                <select id="adm-cfg-mulai" class="pay-input">
+                  <option value="2">Arena 2 (Arena 1 Gratis)</option>
+                  <option value="3">Arena 3 (Arena 1–2 Gratis)</option>
+                  <option value="4">Arena 4 (Arena 1–3 Gratis)</option>
+                  <option value="5">Arena 5 (Arena 1–4 Gratis)</option>
+                  <option value="6">Arena 6 (Arena 1–5 Gratis)</option>
+                  <option value="7">Arena 7 (Arena 1–6 Gratis)</option>
+                  <option value="8">Arena 8 (Arena 1–7 Gratis)</option>
+                  <option value="9">Arena 9 (Arena 1–8 Gratis)</option>
+                  <option value="10">Arena 10 (Arena 1–9 Gratis)</option>
+                  <option value="11">Arena 11 (Arena 1–10 Gratis)</option>
+                  <option value="12">Arena 12 (Arena 1–11 Gratis)</option>
+                </select>
+              </div>
+
+              <div class="admin-field">
+                <label for="adm-cfg-mode">Sistem Pembayaran</label>
+                <select id="adm-cfg-mode" class="pay-input">
+                  <option value="paket">Sekali Bayar Buka Semua Arena (1–12)</option>
+                  <option value="per_arena">Bayar Per Arena Selanjutnya</option>
+                </select>
+              </div>
+
+              <div class="admin-field">
+                <label for="adm-cfg-harga">Nominal Harga (Rp)</label>
+                <input type="number" id="adm-cfg-harga" class="pay-input" min="0" step="500" placeholder="5000" />
+              </div>
+
+              <div class="admin-field">
+                <label for="adm-cfg-gopay">Nomor GoPay / WhatsApp Admin</label>
+                <input type="text" id="adm-cfg-gopay" class="pay-input" placeholder="082281661514" />
+              </div>
+
+              <div class="admin-field">
+                <label for="adm-cfg-nama">Atas Nama Penerima GoPay</label>
+                <input type="text" id="adm-cfg-nama" class="pay-input" placeholder="Wiradiansyah" />
+              </div>
+
+              <div class="admin-field admin-field-full">
+                <label for="adm-cfg-catatan">Pesan Instruksi di Layar Bayar</label>
+                <input type="text" id="adm-cfg-catatan" class="pay-input" maxlength="160" />
+              </div>
+            </div>
+
+            <div class="admin-save-bar">
+              <button type="button" id="btn-adm-save-cfg" class="btn-gold" onclick="simpanPengaturanAdmin()">💾 Simpan Pengaturan Berbayar</button>
+              <button type="button" class="btn-mini-glass" onclick="keluarRoleAdmin()">🔒 Keluar Role Admin</button>
+            </div>
+            <p id="adm-cfg-msg" class="pay-status-msg"></p>
+          </div>
+
+          <!-- Tab 2: Antrean Verifikasi Pembayaran -->
+          <div id="atab-antrean" class="admin-tab-panel">
+            <div id="admin-antrean-list" class="admin-list-wrap">
+              <p class="roster-empty">Belum ada pengajuan pembayaran.</p>
+            </div>
+          </div>
+
+          <!-- Tab 3: Kelola Akses Pemain -->
+          <div id="atab-pemain" class="admin-tab-panel">
+            <div id="admin-pemain-list" class="admin-list-wrap">
+              <p class="roster-empty">Belum ada data pemain.</p>
+            </div>
+          </div>
+
+          <!-- Tab 4: Koneksi Aset Gambar (Local /assets/ atau Google Drive IDs di D1) -->
+          <div id="atab-aset" class="admin-tab-panel">
+            <p class="admin-desc"><strong>Cara 1 (Tercepat):</strong> Upload file gambar (<code>.png</code>/<code>.jpg</code>) &amp; musik (<code>.mp3</code>) ke folder <code>public/assets/</code> di GitHub Anda — game otomatis memuat semuanya dari Cloudflare Edge.<br><strong>Cara 2 (Pakai Google Drive):</strong> Tempel JSON <code>DRIVE_ASSET_IDS</code> dari Apps Script di bawah ini lalu klik Simpan ke D1.</p>
+            <div class="admin-field admin-field-full">
+              <label for="adm-aset-json">JSON ID Aset Google Drive (opsional, kosongkan <code>{}</code> jika memakai folder <code>public/assets/</code>):</label>
+              <textarea id="adm-aset-json" class="pay-input" rows="6" placeholder='{"arena_1_hutan":"1AbC...","hero_pyro":"1XyZ..."}'></textarea>
+            </div>
+            <div class="admin-save-bar" style="margin-top:10px;">
+              <button type="button" id="btn-adm-save-aset" class="btn-gold" onclick="simpanAsetGambarAdmin()">💾 Simpan Aset Gambar ke D1</button>
+            </div>
+            <p id="adm-aset-msg" class="pay-status-msg"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

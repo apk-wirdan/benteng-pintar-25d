@@ -1,0 +1,9 @@
+{
+  "name": "benteng-pintar-25d",
+  "version": "2.5.0",
+  "private": true,
+  "description": "Benteng Pintar 2.5D \u2014 Game Edukasi MOBA Tower Defense SD (Cloudflare Workers + D1 SQLite)",
+  "scripts": {
+    "deploy": "wrangler deploy"
+  }
+}
