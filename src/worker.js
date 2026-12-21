@@ -490,28 +490,187 @@ async function handleRpc(method, args, env) {
   }
 }
 
+
+/* ==================== CLOUDFLARE R2 ASSET ENGINE ==================== */
+
+const R2_MAP_KEYS = [
+  'arena_1_hutan', 'arena_2_es', 'arena_3_pelangi', 'arena_4_lahar',
+  'arena_5_laut', 'arena_6_piramida', 'arena_7_awan', 'arena_8_galaksi',
+  'arena_9_jamur', 'arena_10_permen', 'arena_11_jam', 'arena_12_kristal'
+];
+
+const R2_AUDIO_KEYS = [
+  'bgm_menu_ceria', 'bgm_arena_misteri', 'bgm_arena_perang',
+  'bgm_aksi_cepat', 'bgm_bos_epik', 'bgm_arena_hutan_jamur_kaca',
+  'bgm_arena_kerajaan_permen_&_kue', 'bgn_arena_jam', 'bgn_arena_kristal'
+];
+
+function guessContentType(key) {
+  const k = String(key || '').toLowerCase();
+  if (k.endsWith('.png')) return 'image/png';
+  if (k.endsWith('.jpg') || k.endsWith('.jpeg')) return 'image/jpeg';
+  if (k.endsWith('.webp')) return 'image/webp';
+  if (k.endsWith('.gif')) return 'image/gif';
+  if (k.endsWith('.svg')) return 'image/svg+xml';
+  if (k.endsWith('.mp3')) return 'audio/mpeg';
+  if (k.endsWith('.ogg')) return 'audio/ogg';
+  if (k.endsWith('.wav')) return 'audio/wav';
+  return 'application/octet-stream';
+}
+
+function normBaseName(key) {
+  const base = String(key || '').split('/').pop() || '';
+  return base.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9_&]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+async function listAllR2Objects(bucket) {
+  const all = [];
+  if (!bucket) return all;
+  let cursor = undefined;
+  for (let page = 0; page < 10; page++) {
+    const res = await bucket.list({ cursor, limit: 500 });
+    if (res && Array.isArray(res.objects)) {
+      for (const o of res.objects) all.push(o);
+    }
+    if (!res || !res.truncated) break;
+    cursor = res.cursor;
+  }
+  return all;
+}
+
+async function buildR2Manifest(bucket) {
+  const manifest = { connected: !!bucket, totalFiles: 0, images: {}, audio: {}, files: [] };
+  if (!bucket) return manifest;
+  const objs = await listAllR2Objects(bucket);
+  manifest.totalFiles = objs.length;
+
+  const isImgExt = (k) => /\.(png|jpe?g|webp|gif)$/i.test(k);
+  const isAudExt = (k) => /\.(mp3|ogg|wav|m4a)$/i.test(k);
+
+  for (const o of objs) {
+    const key = o.key;
+    if (!key || key.endsWith('/')) continue;
+    const base = normBaseName(key);
+    const baseNoHd = base.replace(/_hd$/i, '');
+    const url = '/r2/' + key.split('/').map(encodeURIComponent).join('/');
+    manifest.files.push({ key, size: o.size || 0, url });
+
+    if (isImgExt(key)) {
+      // Simpan mapping tepat & versi tanpa _hd (prioritaskan PNG untuk sprite, JPG/PNG untuk peta)
+      if (!manifest.images[baseNoHd] || /\.png$/i.test(key)) {
+        manifest.images[baseNoHd] = url;
+      }
+      if (base !== baseNoHd && !manifest.images[base]) {
+        manifest.images[base] = url;
+      }
+      // Alias otomatis arena_<N> -> arena_<N>_<nama>
+      const mNum = baseNoHd.match(/^arena_(\d{1,2})(?:_|$)/);
+      if (mNum) {
+        const idx = Number(mNum[1]) - 1;
+        if (idx >= 0 && idx < R2_MAP_KEYS.length && !manifest.images[R2_MAP_KEYS[idx]]) {
+          manifest.images[R2_MAP_KEYS[idx]] = url;
+        }
+      }
+      // Alias banner
+      if (baseNoHd.includes('banner') && !manifest.images['banner_benteng_pintar']) {
+        manifest.images['banner_benteng_pintar'] = url;
+      }
+    } else if (isAudExt(key)) {
+      manifest.audio[base] = url;
+      manifest.audio[baseNoHd] = url;
+      // Fuzzy match untuk nama file MP3 dengan simbol & / spasi
+      for (const ak of R2_AUDIO_KEYS) {
+        const akNorm = ak.toLowerCase().replace(/[^a-z0-9]+/g, '');
+        const bNorm = base.replace(/[^a-z0-9]+/g, '');
+        if (bNorm === akNorm || bNorm.includes(akNorm) || akNorm.includes(bNorm)) {
+          if (!manifest.audio[ak]) manifest.audio[ak] = url;
+        }
+      }
+    }
+  }
+  return manifest;
+}
+
+async function serveFromR2(bucket, rawKey, request) {
+  if (!bucket || !rawKey) return null;
+  const decodedKey = rawKey.split('/').map((seg) => {
+    try { return decodeURIComponent(seg); } catch { return seg; }
+  }).join('/');
+
+  const rangeHeader = request.headers.get('Range');
+  const getOpts = rangeHeader ? { range: request.headers } : undefined;
+  const obj = await bucket.get(decodedKey, getOpts);
+  if (!obj) return null;
+
+  const headers = new Headers();
+  obj.writeHttpMetadata(headers);
+  if (!headers.get('Content-Type')) headers.set('Content-Type', guessContentType(decodedKey));
+  headers.set('ETag', obj.httpEtag);
+  headers.set('Cache-Control', 'public, max-age=86400');
+  headers.set('Accept-Ranges', 'bytes');
+
+  if (obj.range && typeof obj.range.offset === 'number') {
+    const start = obj.range.offset;
+    const len = obj.range.length;
+    const end = start + len - 1;
+    headers.set('Content-Range', `bytes ${start}-${end}/${obj.size}`);
+    headers.set('Content-Length', String(len));
+    return new Response(obj.body, { status: 206, headers });
+  }
+  headers.set('Content-Length', String(obj.size));
+  return new Response(obj.body, { status: 200, headers });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    // 1. Health check endpoint: /api/health
-    if (path === '/api/health') {
-      if (!env.DB) {
-        return jsonResp({ ok: false, dbConnected: false, pesan: 'Binding D1 (DB) belum terpasang di wrangler.toml / Settings.' });
-      }
-      await ensureSchema(env.DB);
-      const m = await env.DB.prepare('SELECT COUNT(*) as c FROM bank_soal_matematika').first();
-      const f = await env.DB.prepare('SELECT COUNT(*) as c FROM bank_soal_figural').first();
-      const l = await env.DB.prepare('SELECT COUNT(*) as c FROM bank_soal_logika').first();
-      return jsonResp({
-        ok: true,
-        dbConnected: true,
-        bankSoal: { mat: m?.c || 0, fig: f?.c || 0, log: l?.c || 0 }
-      });
+    // 1. Serve file langsung dari Cloudflare R2: /r2/<objectKey>
+    if (path.startsWith('/r2/')) {
+      if (!env.R2_ASSETS) return new Response('R2_ASSETS binding belum aktif', { status: 404 });
+      const key = path.slice(4);
+      const r2Res = await serveFromR2(env.R2_ASSETS, key, request);
+      return r2Res || new Response('Asset tidak ditemukan di R2', { status: 404 });
     }
 
-    // 2. Initial config endpoint: /api/init (dipanggil otomatis oleh public/app.js)
+    // 2. Serve /assets/<filename> dari R2 terlebih dahulu, fallback ke public/assets/
+    if (path.startsWith('/assets/')) {
+      if (env.R2_ASSETS) {
+        const key = path.slice(8);
+        const r2Res = await serveFromR2(env.R2_ASSETS, key, request);
+        if (r2Res) return r2Res;
+      }
+      if (env.ASSETS) return env.ASSETS.fetch(request);
+      return new Response('Asset tidak ditemukan', { status: 404 });
+    }
+
+    // 3. Health check D1 + R2: /api/health
+    if (path === '/api/health') {
+      let dbConnected = false;
+      let bankSoal = { mat: 0, fig: 0, log: 0 };
+      if (env.DB) {
+        try {
+          await ensureSchema(env.DB);
+          dbConnected = true;
+          const m = await env.DB.prepare('SELECT COUNT(*) as c FROM bank_soal_matematika').first();
+          const f = await env.DB.prepare('SELECT COUNT(*) as c FROM bank_soal_figural').first();
+          const l = await env.DB.prepare('SELECT COUNT(*) as c FROM bank_soal_logika').first();
+          bankSoal = { mat: m?.c || 0, fig: f?.c || 0, log: l?.c || 0 };
+        } catch {}
+      }
+      let r2Connected = !!env.R2_ASSETS;
+      let r2Files = 0;
+      if (env.R2_ASSETS) {
+        try {
+          const mf = await buildR2Manifest(env.R2_ASSETS);
+          r2Files = mf.totalFiles;
+        } catch {}
+      }
+      return jsonResp({ ok: dbConnected, dbConnected, r2Connected, r2Files, bankSoal });
+    }
+
+    // 4. Initial config + R2 manifest: /api/init
     if (path === '/api/init') {
       let paywallConfig = { ...DEFAULT_PAYWALL };
       let driveAssetIds = {};
@@ -522,10 +681,47 @@ export default {
           driveAssetIds = await getDriveAssetIds(env.DB);
         } catch {}
       }
-      return jsonResp({ paywallConfig, driveAssetIds });
+      let r2Manifest = { connected: false, totalFiles: 0, images: {}, audio: {} };
+      if (env.R2_ASSETS) {
+        try {
+          const mf = await buildR2Manifest(env.R2_ASSETS);
+          r2Manifest = { connected: mf.connected, totalFiles: mf.totalFiles, images: mf.images, audio: mf.audio };
+        } catch {}
+      }
+      return jsonResp({ paywallConfig, driveAssetIds, r2Manifest });
     }
 
-    // 3. RPC endpoint: /api/rpc
+    // 5. Admin R2 Manifest & Direct Browser Upload: /api/admin/r2-list & /api/admin/r2-upload
+    if (path === '/api/admin/r2-list' && request.method === 'POST') {
+      try {
+        const body = await request.json();
+        if (!(await validasiPin(env.DB, body.pin))) return jsonResp({ sukses: false, pesan: 'PIN Admin salah!' }, 403);
+        const mf = await buildR2Manifest(env.R2_ASSETS);
+        return jsonResp({ sukses: true, ...mf });
+      } catch (err) {
+        return jsonResp({ sukses: false, pesan: String(err.message || err) }, 500);
+      }
+    }
+
+    if (path === '/api/admin/r2-upload' && request.method === 'POST') {
+      try {
+        if (!env.R2_ASSETS) return jsonResp({ sukses: false, pesan: 'Binding R2_ASSETS belum terpasang di wrangler.toml!' }, 400);
+        const pin = request.headers.get('X-Admin-Pin') || '';
+        if (!(await validasiPin(env.DB, pin))) return jsonResp({ sukses: false, pesan: 'PIN Admin salah!' }, 403);
+        const rawName = request.headers.get('X-File-Name') || '';
+        const fileName = decodeURIComponent(rawName).replace(/^\/+/, '').trim();
+        if (!fileName) return jsonResp({ sukses: false, pesan: 'Nama file kosong.' }, 400);
+        const ct = request.headers.get('Content-Type') || guessContentType(fileName);
+        await env.R2_ASSETS.put(fileName, request.body, {
+          httpMetadata: { contentType: ct }
+        });
+        return jsonResp({ sukses: true, key: fileName, url: '/r2/' + encodeURIComponent(fileName) });
+      } catch (err) {
+        return jsonResp({ sukses: false, pesan: String(err.message || err) }, 500);
+      }
+    }
+
+    // 6. RPC endpoint: /api/rpc
     if (path === '/api/rpc' && request.method === 'POST') {
       try {
         const body = await request.json();
@@ -536,10 +732,10 @@ export default {
       }
     }
 
-    // 4. Static assets dari folder ./public
+    // 7. Static assets dari folder ./public
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);
     }
-    return new Response('Benteng Pintar 2.5D Worker aktif. Pastikan [assets] directory = "./public" ada di wrangler.toml.', { status: 200 });
+    return new Response('Benteng Pintar 2.5D Worker aktif.', { status: 200 });
   }
 };

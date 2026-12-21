@@ -409,7 +409,7 @@
             <button type="button" id="atab-btn-cfg" class="admin-tab-btn active" onclick="gantiTabAdmin('cfg')">⚙️ Pengaturan Berbayar</button>
             <button type="button" id="atab-btn-antrean" class="admin-tab-btn" onclick="gantiTabAdmin('antrean')">💳 Verifikasi Bayar <span id="admin-pending-badge" class="pending-badge hidden">0</span></button>
             <button type="button" id="atab-btn-pemain" class="admin-tab-btn" onclick="gantiTabAdmin('pemain')">👥 Akses Pemain</button>
-            <button type="button" id="atab-btn-aset" class="admin-tab-btn" onclick="gantiTabAdmin('aset')">🖼️ Aset Gambar</button>
+            <button type="button" id="atab-btn-aset" class="admin-tab-btn" onclick="gantiTabAdmin('aset')">☁️ Aset R2</button>
           </div>
 
           <!-- Tab 1: Pengaturan Berbayar -->
@@ -487,17 +487,33 @@
             </div>
           </div>
 
-          <!-- Tab 4: Koneksi Aset Gambar (Local /assets/ atau Google Drive IDs di D1) -->
+          <!-- Tab 4: Cloudflare R2 Asset Storage & Direct Uploader -->
           <div id="atab-aset" class="admin-tab-panel">
-            <p class="admin-desc"><strong>Cara 1 (Tercepat):</strong> Upload file gambar (<code>.png</code>/<code>.jpg</code>) &amp; musik (<code>.mp3</code>) ke folder <code>public/assets/</code> di GitHub Anda — game otomatis memuat semuanya dari Cloudflare Edge.<br><strong>Cara 2 (Pakai Google Drive):</strong> Tempel JSON <code>DRIVE_ASSET_IDS</code> dari Apps Script di bawah ini lalu klik Simpan ke D1.</p>
-            <div class="admin-field admin-field-full">
-              <label for="adm-aset-json">JSON ID Aset Google Drive (opsional, kosongkan <code>{}</code> jika memakai folder <code>public/assets/</code>):</label>
-              <textarea id="adm-aset-json" class="pay-input" rows="6" placeholder='{"arena_1_hutan":"1AbC...","hero_pyro":"1XyZ..."}'></textarea>
+            <div class="gopay-info-box" style="margin-bottom:10px;">
+              <div class="gopay-badge">☁️ STATUS CLOUDFLARE R2 (BUCKET: benteng-pintar-assets)</div>
+              <div id="adm-r2-status" class="gopay-owner" style="margin-top:4px;">Mengecek koneksi R2...</div>
             </div>
-            <div class="admin-save-bar" style="margin-top:10px;">
-              <button type="button" id="btn-adm-save-aset" class="btn-gold" onclick="simpanAsetGambarAdmin()">💾 Simpan Aset Gambar ke D1</button>
+
+            <div class="admin-field admin-field-full" style="margin-bottom:10px;">
+              <label for="adm-r2-files"><strong>Upload Gambar (.png / .jpg) &amp; Musik (.mp3) langsung ke R2 Cloudflare:</strong></label>
+              <input type="file" id="adm-r2-files" class="pay-input" multiple accept="image/*,audio/mpeg,.mp3" />
             </div>
-            <p id="adm-aset-msg" class="pay-status-msg"></p>
+            <div class="admin-save-bar" style="margin-bottom:10px;">
+              <button type="button" id="btn-adm-r2-upload" class="btn-gold" onclick="uploadFileKeR2Admin()">☁️ Upload ke R2 Cloudflare</button>
+              <button type="button" class="btn-mini-glass" onclick="muatStatusR2Admin()">🔄 Cek Daftar File R2</button>
+            </div>
+            <p id="adm-r2-progress" class="pay-status-msg"></p>
+
+            <details style="margin-top:10px;">
+              <summary style="cursor:pointer;font-size:.8rem;color:#94a3b8;font-weight:700;">Opsional: Fallback JSON ID Google Drive (jika tidak pakai R2)</summary>
+              <div class="admin-field admin-field-full" style="margin-top:8px;">
+                <textarea id="adm-aset-json" class="pay-input" rows="4" placeholder='{"arena_1_hutan":"1AbC..."}'></textarea>
+              </div>
+              <div class="admin-save-bar" style="margin-top:6px;">
+                <button type="button" id="btn-adm-save-aset" class="btn-mini-glass" onclick="simpanAsetGambarAdmin()">💾 Simpan JSON Drive ke D1</button>
+              </div>
+              <p id="adm-aset-msg" class="pay-status-msg"></p>
+            </details>
           </div>
         </div>
       </div>

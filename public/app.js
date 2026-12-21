@@ -42,8 +42,13 @@
         window.PAYWALL_CONFIG = d.paywallConfig;
         if (typeof state !== 'undefined') state.paywall = d.paywallConfig;
       }
+      if (d.r2Manifest) {
+        window.R2_MANIFEST = d.r2Manifest;
+      }
       if (d.driveAssetIds && Object.keys(d.driveAssetIds).length > 0) {
         window.DRIVE_ASSET_IDS = d.driveAssetIds;
+      }
+      if ((d.r2Manifest && d.r2Manifest.totalFiles > 0) || (d.driveAssetIds && Object.keys(d.driveAssetIds).length > 0)) {
         if (typeof muatSemuaAset === 'function') muatSemuaAset();
       }
       if (typeof state !== 'undefined' && state.profil && typeof renderLobby === 'function') renderLobby();
@@ -360,7 +365,9 @@
       return;
     }
     mp3Loading[mp3Key] = true;
-    fetch('/assets/' + encodeURIComponent(mp3Key) + '.mp3')
+    var r2Aud = (window.R2_MANIFEST && window.R2_MANIFEST.audio) || {};
+    var mp3Url = r2Aud[mp3Key] || ('/assets/' + encodeURIComponent(mp3Key) + '.mp3');
+    fetch(mp3Url)
       .then(function(res) {
         if (!res.ok) throw new Error('no local mp3');
         var ct = (res.headers.get('content-type') || '').toLowerCase();
@@ -654,6 +661,17 @@
   }
 
   function muatSatuAsetPintar(key, isArena, doneCb) {
+    var r2Imgs = (window.R2_MANIFEST && window.R2_MANIFEST.images) || {};
+    if (r2Imgs[key]) {
+      var im = new Image();
+      im.onload = function() {
+        if (im.naturalWidth > 0) { simpanAsetHasil(key, im, r2Imgs[key], isArena); if (doneCb) doneCb(true); }
+        else muatSatuGambarLokal(key, isArena, doneCb);
+      };
+      im.onerror = function() { muatSatuGambarLokal(key, isArena, doneCb); };
+      im.src = r2Imgs[key];
+      return;
+    }
     var ids = window.DRIVE_ASSET_IDS || {};
     if (ids[key]) {
       muatSatuGambarCdn(key, ids[key], isArena, doneCb);
@@ -2518,6 +2536,69 @@
       $('atab-' + t).classList.toggle('active', t === tab);
       $('atab-btn-' + t).classList.toggle('active', t === tab);
     });
+    if (tab === 'aset') muatStatusR2Admin();
+  }
+
+  function muatStatusR2Admin() {
+    var el = $('adm-r2-status');
+    if (!el || !_adminPinAktif) return;
+    el.innerText = '🔄 Mengecek bucket R2 Cloudflare...';
+    fetch('/api/admin/r2-list', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin: _adminPinAktif })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (!d || !d.sukses) { el.innerText = '⚠️ ' + ((d && d.pesan) || 'Gagal mengecek R2.'); return; }
+      if (!d.connected) { el.innerText = '⚠️ Binding R2_ASSETS belum terhubung di wrangler.toml / Cloudflare Dashboard.'; return; }
+      window.R2_MANIFEST = { connected: true, totalFiles: d.totalFiles, images: d.images || {}, audio: d.audio || {} };
+      var nImg = Object.keys(d.images || {}).length;
+      var nAud = Object.keys(d.audio || {}).length;
+      el.innerHTML = '✅ <strong>R2 Terhubung!</strong> Total: <strong>' + d.totalFiles + ' file</strong> (' + nImg + ' mapping gambar • ' + nAud + ' mapping musik MP3).';
+      if (d.totalFiles > 0) { _bestiaryLoaded = false; muatSemuaAset(); }
+    })
+    .catch(function() { el.innerText = '⚠️ Gagal terhubung ke endpoint R2.'; });
+  }
+
+  function uploadFileKeR2Admin() {
+    if (!_adminPinAktif) return;
+    var inp = $('adm-r2-files');
+    var files = inp && inp.files ? Array.prototype.slice.call(inp.files) : [];
+    var msg = $('adm-r2-progress');
+    var btn = $('btn-adm-r2-upload');
+    if (!files.length) { if (msg) msg.innerText = '⚠️ Pilih satu atau banyak file gambar (.png/.jpg) / musik (.mp3) terlebih dahulu.'; return; }
+    if (btn) btn.disabled = true;
+
+    var idxF = 0, okCnt = 0, errCnt = 0;
+    function unggahBerikutnya() {
+      if (idxF >= files.length) {
+        if (btn) btn.disabled = false;
+        if (inp) inp.value = '';
+        if (msg) msg.innerText = '✅ Selesai! ' + okCnt + ' file berhasil di-upload ke R2' + (errCnt ? (', ' + errCnt + ' gagal.') : '.');
+        sfxOk();
+        muatStatusR2Admin();
+        return;
+      }
+      var f = files[idxF++];
+      if (msg) msg.innerText = '⏳ Mengupload (' + idxF + '/' + files.length + '): ' + f.name + '...';
+      fetch('/api/admin/r2-upload', {
+        method: 'POST',
+        headers: {
+          'X-Admin-Pin': _adminPinAktif,
+          'X-File-Name': encodeURIComponent(f.name),
+          'Content-Type': f.type || 'application/octet-stream'
+        },
+        body: f
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(d) {
+        if (d && d.sukses) okCnt++; else errCnt++;
+        unggahBerikutnya();
+      })
+      .catch(function() { errCnt++; unggahBerikutnya(); });
+    }
+    unggahBerikutnya();
   }
 
   function renderDashboardAdmin(res) {
